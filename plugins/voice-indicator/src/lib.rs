@@ -115,13 +115,14 @@ fn data_uri(png: &[u8]) -> String {
    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
    let mut uri = String::from("data:image/png;base64,");
    for chunk in png.chunks(3) {
-      let bits = chunk
-         .iter()
-         .enumerate()
-         .fold(0_u32, |bits, (at, byte)| bits | u32::from(*byte) << (16 - 8 * at));
+      let bits = chunk.iter().enumerate().fold(0_u32, |bits, (at, byte)| {
+         bits | u32::from(*byte) << (16 - 8 * at)
+      });
       for at in 0..4 {
          if at <= chunk.len() {
-            uri.push(char::from(ALPHABET[(bits >> (18 - 6 * at) & 0x3F) as usize]));
+            uri.push(char::from(
+               ALPHABET[(bits >> (18 - 6 * at) & 0x3F) as usize],
+            ));
          } else {
             uri.push('=');
          }
@@ -196,7 +197,10 @@ impl State {
          match decorate(place.into(), decoration.name(), 0) {
             Ok(decorator) => *slot = Some(decorator),
             Err(err) => {
-               write(Level::Warn, &format!("{} icons are off: {err:?}", decoration.name()));
+               write(
+                  Level::Warn,
+                  &format!("{} icons are off: {err:?}", decoration.name()),
+               );
             },
          }
       }
@@ -213,7 +217,12 @@ fn items(json: &Value, key: &str) -> Vec<Value> {
 
 /// The call a voice state reports, none once it leaves its channel.
 fn call(state: &Value, guild: Option<u64>) -> Option<Call> {
-   let flag = |key: &str| state.get(key).and_then(|flag| flag.boolean()).unwrap_or(false);
+   let flag = |key: &str| {
+      state
+         .get(key)
+         .and_then(|flag| flag.boolean())
+         .unwrap_or(false)
+   };
    Some(Call {
       guild,
       channel: id(state, "channel_id")?,
@@ -243,7 +252,11 @@ impl Plugin for VoiceIndicator {
          guild:   None,
          author:  None,
       };
-      let mut hooks = vec![subscribe(Hook::Voice.into(), Event::VoiceStateUpdate.name(), all)?];
+      let mut hooks = vec![subscribe(
+         Hook::Voice.into(),
+         Event::VoiceStateUpdate.name(),
+         all,
+      )?];
       // The rest only add starting points and cleanup, and some builds lack
       // them.
       for (hook, event) in [
@@ -276,8 +289,10 @@ impl Plugin for VoiceIndicator {
          match tag {
             Hook::Voice | Hook::Guild | Hook::Batch | Hook::CallCreate => state.read(&json, None),
             Hook::Ready => {
-               state.calls.clear();
-               state.invalidate(None);
+               // phones hand plugins READY from a copy of the
+               // socket that can arrive after the voice states following it,
+               // so clearing here could wipe them.
+               state.read(&json, None);
             },
             Hook::Supplemental => {
                // Every server's calls as of login, so it replaces what a
@@ -297,7 +312,10 @@ impl Plugin for VoiceIndicator {
                }
                for user in items(&json, "removed_voice_states") {
                   if let Some(user) = user.unsigned()
-                     && state.calls.get(&user).is_some_and(|call| call.guild == Some(guild))
+                     && state
+                        .calls
+                        .get(&user)
+                        .is_some_and(|call| call.guild == Some(guild))
                   {
                      state.track(user, None);
                   }
