@@ -54,7 +54,6 @@ struct Options {
 #[derive(Clone, Copy, PartialEq, Eq, sunbird_sdk::Tag)]
 enum Hook {
    Voice,
-   Ready,
    Guild,
    GuildLeave,
    Supplemental,
@@ -260,7 +259,6 @@ impl Plugin for VoiceIndicator {
       // The rest only add starting points and cleanup, and some builds lack
       // them.
       for (hook, event) in [
-         (Hook::Ready, Event::Ready.name()),
          (Hook::Supplemental, Event::ReadySupplemental.name()),
          (Hook::Guild, Event::GuildCreate.name()),
          (Hook::GuildLeave, Event::GuildDelete.name()),
@@ -288,12 +286,6 @@ impl Plugin for VoiceIndicator {
       STATE.with_borrow_mut(|state| {
          match tag {
             Hook::Voice | Hook::Guild | Hook::Batch | Hook::CallCreate => state.read(&json, None),
-            Hook::Ready => {
-               // phones hand plugins READY from a copy of the
-               // socket that can arrive after the voice states following it,
-               // so clearing here could wipe them.
-               state.read(&json, None);
-            },
             Hook::Supplemental => {
                // Every server's calls as of login, so it replaces what a
                // reconnect missed.
